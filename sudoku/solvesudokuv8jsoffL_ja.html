@@ -4084,16 +4084,16 @@ if(isSolvingMode == 1,
         );
         
         if(ruleError,
-          if(length(diffStr) > 0, currentMsg = "ルール違反 (" + errInfo + ") → " + diffStr + " は不正解。");
-          if(length(diffStr) == 0, currentMsg = "ルール違反 (" + errInfo + ") → 直前の入力を取り消しました。");
+          if(length(diffStr) > 0, currentMsg = "ルール違反 (" + errInfo + ") " + diffStr + "は不正解");
+          if(length(diffStr) == 0, currentMsg = "ルール違反 (" + errInfo + ") 直前の入力を取り消し");
         );
         if(!ruleError,
-          if(length(diffStr) > 0, currentMsg = "矛盾(" + text(errR) + "x" + text(errC) + ") → " + diffStr + " は不正解。");
-          if(length(diffStr) == 0, currentMsg = "矛盾(" + text(errR) + "x" + text(errC) + ") → 直前の入力は不正解です。");
+          if(length(diffStr) > 0, currentMsg = "矛盾(" + text(errR) + "x" + text(errC) + ")" + diffStr + " は不正解");
+          if(length(diffStr) == 0, currentMsg = "矛盾(" + text(errR) + "x" + text(errC) + ")直前の入力は不正解");
         );
         Subsedit(0, currentMsg);
       );
-      if(tmpLen == 0, Subsedit(0, "初期状態で矛盾しています"););
+      if(tmpLen == 0, Subsedit(0, "初期状態で矛盾"););
     );
 
     if(!deadEnd,
@@ -4259,7 +4259,7 @@ if(isSolvingMode == 1,
       RecordLog = append(RecordLog, ["", "", "", "B", currentMsg]);
     );
     if(tmpLen <= 1,
-      Subsedit(0, "これ以上戻れません。");
+      Subsedit(0, "これ以上戻れません");
       innum = "";
       Subsedit(30, "");
     );
@@ -4287,9 +4287,9 @@ if(recflg == 1,
       CurrentBoard_tr_tc = tv;
       i = i + 3;
     );
-    Subsedit(0, "解答データを反映しました");
+    Subsedit(0, "解答データを反映");
   ,
-    Subsedit(0, "有効な解答データがありません");
+    Subsedit(0, "有効な解答データなし");
   );
   recflg = 0;
 );
@@ -4532,7 +4532,7 @@ var cdy = CindyJS({
     <div id="CSCanvas"></div>
     <footer style="text-align: center; font-family: sans-serif; padding-top: 10px; padding-bottom: 30px;">
       <p style="margin: 0;">
-        <font size="4">&copy; 2026 Setsuo Takato</font>
+        <font size="4">&copy; 2026b08 Setsuo Takato</font>
       </p>
       <p style="font-size: 13px; color: #777; margin-top: 5px; margin-bottom: 0;">
         Assisted by Google Gemini
