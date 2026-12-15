@@ -4345,17 +4345,17 @@ if(isSolvingMode == 1,
           );
         );
         
-        if(ruleError,
-          if(length(diffStr) > 0, currentMsg = "ルール違反 (" + errInfo + ") " + diffStr + "は不正解");
-          if(length(diffStr) == 0, currentMsg = "ルール違反 (" + errInfo + ") 直前の入力を取り消し");
+if(ruleError,
+          if(length(diffStr) > 0, currentMsg = "Rule violation (" + errInfo + ") " + diffStr + " is incorrect");
+          if(length(diffStr) == 0, currentMsg = "Rule violation (" + errInfo + ") Last input undone");
         );
         if(!ruleError,
-          if(length(diffStr) > 0, currentMsg = "矛盾(" + text(errR) + "x" + text(errC) + ")" + diffStr + " は不正解");
-          if(length(diffStr) == 0, currentMsg = "矛盾(" + text(errR) + "x" + text(errC) + ")直前の入力は不正解");
+          if(length(diffStr) > 0, currentMsg = "Contradiction (" + text(errR) + "x" + text(errC) + ") " + diffStr + " is incorrect");
+          if(length(diffStr) == 0, currentMsg = "Contradiction (" + text(errR) + "x" + text(errC) + ") Last input is incorrect");
         );
         Subsedit(0, currentMsg);
       );
-      if(tmpLen == 0, Subsedit(0, "初期状態で矛盾"););
+      if(tmpLen == 0, Subsedit(0, "Contradiction in initial state"););
     );
 
     if(!deadEnd,
