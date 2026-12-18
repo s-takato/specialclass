@@ -1,0 +1,1112 @@
+<script id="csdraw" type="text/x-cindyscript">
+Ketinit();
+
+xL=apply(1..9,10);
+yL=apply(1..9,11.5);
+rmvL=[];
+Tabledata(xL,yL,rmvL,[0]);
+Tlistplot("1",["c0r3","c9r3"],["dr,3"]);
+Tlistplot("2",["c0r6","c9r6"],["dr,3"]);
+Tlistplot("3",["c3r0","c3r9"],["dr,3"]);
+Tlistplot("4",["c6r0","c6r9"],["dr,3"]);
+
+if(!islist(CurrentBoard),
+  CurrentBoard = [];
+  forall(1..9, r,
+    rV = [];
+    forall(1..9, c, rV = append(rV, 0));
+    CurrentBoard = append(CurrentBoard, rV);
+  );
+);
+
+if(!isstring(innum), innum = "");
+if(!isreal(numflg), numflg = 0);
+if(!isstring(inputVal), inputVal = "");
+if(!isreal(bsflg), bsflg = 0);
+if(!isreal(okflg), okflg = 0);
+if(!islist(UserHistory), UserHistory = []);
+if(!islist(ManualHistory), ManualHistory = []);
+if(!islist(BranchHistory), BranchHistory = []);
+if(!isstring(AllInputLog), AllInputLog = "");
+if(!isstring(SavedInitialStr), SavedInitialStr = "");
+if(!isreal(justAfterOK), justAfterOK = 0);
+if(!islist(HintData), HintData = []);
+if(!islist(RecordLog), RecordLog = []);
+if(!islist(InitialBoard), InitialBoard = []);
+if(!islist(CrossBoard), CrossBoard = []); 
+if(!isreal(isSolvingMode), isSolvingMode = 0); 
+if(!isreal(solveStartTime), solveStartTime = seconds());
+
+if(resetflg == 1,
+  tmpInit = "";
+  targetB = [];
+  if(length(InitialBoard) == 9,
+    targetB = InitialBoard;
+  ,
+    if(length(CurrentBoard) == 9, targetB = CurrentBoard;);
+  );
+  if(length(targetB) == 9,
+    forall(1..9, r, forall(1..9, c,
+      if(targetB_r_c != 0,
+        tmpInit = tmpInit + text(r) + text(c) + text(targetB_r_c) + " ";
+      );
+    ));
+  );
+  if(length(tmpInit) > 0, SavedInitialStr = tmpInit;);
+
+  CurrentBoard = [];
+  forall(1..9, r,
+    rV = [];
+    forall(1..9, c, rV = append(rV, 0));
+    CurrentBoard = append(CurrentBoard, rV);
+  );
+  History = []; 
+  UserHistory = [];
+  ManualHistory = []; 
+  BranchHistory = [];
+  AllInputLog = "";
+  justAfterOK = 0;
+  HintData = [];
+  RecordLog = [];
+  InitialBoard = []; 
+  CrossBoard = [];
+  isSolvingMode = 0; 
+  solveflg = 0;
+  nextflg = 0;
+  backflg = 0;
+  Success = 0;
+  Subsedit(0, SavedInitialStr);
+  innum = "";          
+  Subsedit(30, "");    
+  resetflg = 0;
+);
+
+if(solveflg == 1,
+  if(length(InitialBoard) == 0, InitialBoard = CurrentBoard;);
+  CrossBoard = CurrentBoard;
+  
+  isSolvingMode = 1; 
+  nextflg = 0;       
+  solveflg = 0;      
+  UserHistory = [];
+  ManualHistory = [];
+  BranchHistory = [];
+  AllInputLog = "";
+  justAfterOK = 0;
+  HintData = [];
+  RecordLog = [];
+  solveStartTime = seconds(); 
+
+  Mcur = CurrentBoard;
+  ruleError = false;
+  forall(1..9, rr, vList = []; forall(1..9, cc, if(Mcur_rr_cc != 0, vList = append(vList, Mcur_rr_cc)));
+    if(length(vList) != length(set(vList)), ruleError = true;);
+  );
+  if(!ruleError,
+    forall(1..9, cc, vList = []; forall(1..9, rr, if(Mcur_rr_cc != 0, vList = append(vList, Mcur_rr_cc)));
+      if(length(vList) != length(set(vList)), ruleError = true;);
+    );
+  );
+  if(!ruleError,
+    forall(0..2, br, forall(0..2, bc, vList = [];
+      forall(1..3, rrr, forall(1..3, ccc, valCur = Mcur_(br*3+rrr)_(bc*3+ccc); if(valCur != 0, vList = append(vList, valCur))));
+      if(length(vList) != length(set(vList)), ruleError = true;);
+    ));
+  );
+
+  minlenCur = 10; candsList = []; forcedList = []; hiddenDeadEnd = false;
+  if(!ruleError,
+    forall(1..9, rr, forall(1..9, cc,
+      if(Mcur_rr_cc == 0,
+        vCur = [];
+        forall(1..9, ii, vCur = append(vCur, Mcur_rr_ii));
+        forall(1..9, ii, vCur = append(vCur, Mcur_ii_cc));
+        rstartCur = floor((rr - 1) / 3) * 3 + 1; cstartCur = floor((cc - 1) / 3) * 3 + 1;
+        forall(0..2, rrr, forall(0..2, ccc, vCur = append(vCur, Mcur_(rstartCur+rrr)_(cstartCur+ccc))));
+        vCur = set(vCur); candsCur = (1..9) -- vCur; 
+        candsList = append(candsList, [rr, cc, candsCur]);
+        if(length(candsCur) < minlenCur, minlenCur = length(candsCur));
+      );
+    ));
+
+    if(minlenCur > 0 & minlenCur <= 9,
+      forcedMat = apply(1..9, apply(1..9, 0));
+      forall(candsList, cellCur,
+        if(length(cellCur_3) == 1,
+          forcedMat_(cellCur_1)_(cellCur_2) = (cellCur_3)_1;
+        );
+      );
+      forall(1..9, n,
+        forall(1..9, rr,
+          hasN = false;
+          forall(1..9, cc, if(Mcur_rr_cc == n, hasN = true;););
+          if(!hasN,
+            posCells = select(candsList, #_1 == rr & contains(#_3, n));
+            if(length(posCells) == 0, hiddenDeadEnd = true;);
+            if(length(posCells) == 1,
+              r1 = posCells_1_1; c1 = posCells_1_2;
+              if(forcedMat_r1_c1 != 0 & forcedMat_r1_c1 != n, hiddenDeadEnd = true;);
+              forcedMat_r1_c1 = n;
+            );
+          );
+        );
+        forall(1..9, cc,
+          hasN = false;
+          forall(1..9, rr, if(Mcur_rr_cc == n, hasN = true;););
+          if(!hasN,
+            posCells = select(candsList, #_2 == cc & contains(#_3, n));
+            if(length(posCells) == 0, hiddenDeadEnd = true;);
+            if(length(posCells) == 1,
+              r1 = posCells_1_1; c1 = posCells_1_2;
+              if(forcedMat_r1_c1 != 0 & forcedMat_r1_c1 != n, hiddenDeadEnd = true;);
+              forcedMat_r1_c1 = n;
+            );
+          );
+        );
+        forall(0..2, br, forall(0..2, bc,
+          hasN = false;
+          forall(1..3, rrr, forall(1..3, ccc,
+            if(Mcur_(br*3+rrr)_(bc*3+ccc) == n, hasN = true;);
+          ));
+          if(!hasN,
+            posCells = select(candsList, floor((#_1 - 1)/3) == br & floor((#_2 - 1)/3) == bc & contains(#_3, n));
+            if(length(posCells) == 0, hiddenDeadEnd = true;);
+            if(length(posCells) == 1,
+              r1 = posCells_1_1; c1 = posCells_1_2;
+              if(forcedMat_r1_c1 != 0 & forcedMat_r1_c1 != n, hiddenDeadEnd = true;);
+              forcedMat_r1_c1 = n;
+            );
+          );
+        ));
+      );
+      forall(1..9, rr, forall(1..9, cc,
+        if(forcedMat_rr_cc != 0,
+          forcedList = append(forcedList, [rr, cc, forcedMat_rr_cc]);
+        );
+      ));
+    );
+  );
+
+  if(ruleError % minlenCur == 0 % hiddenDeadEnd,
+    Subsedit(0, "Initial Conflict");
+  ,
+    UserHistory = append(UserHistory, Mcur);
+    ManualHistory = append(ManualHistory, [0, 0, 0]);
+    BranchHistory = append(BranchHistory, [0, ""]);
+
+    if(length(forcedList) > 0,
+      forall(forcedList, fc,
+        HintData = append(HintData, [fc_1, fc_2, text(fc_3) + " ", "", 0]);
+      );
+      Subsedit(0, "In progress(Step: " + text(length(UserHistory)) + ")");
+    ,
+      if(minlenCur <= 9,
+        minCells = select(candsList, length(#_3) == minlenCur);
+        forall(minCells, cellCur,
+          strT = ""; candsCur = cellCur_3;
+          forall(1..length(candsCur), ii,
+            strT = strT + text(candsCur_ii) + " ";
+          );
+          HintData = append(HintData, [cellCur_1, cellCur_2, strT, "", 0]);
+        );
+        Subsedit(0, "In progress(Step: " + text(length(UserHistory)) + ")");
+      ,
+        solveExeTime = round((seconds() - solveStartTime) * 100) / 100;
+        Letter([8.6,-0.4],"e","Step:"+length(UserHistory));
+        Letter([8.6,-0.9],"e","Time:"+round(solveExeTime));
+        Subsedit(0, "Success");
+      );
+    );
+  );
+);
+
+if(isSolvingMode == 1,
+  
+  if(nextflg == 1,
+    Mcur = CurrentBoard;
+    diffStr = ""; targetR = 0; targetC = 0; targetVal = 0; candStr = ""; currentMsg = ""; 
+
+    tmpLen = length(UserHistory);
+    if(justAfterOK == 1 & tmpLen >= 2,
+      lastMan = ManualHistory_tmpLen;
+      if(islist(lastMan) & length(lastMan) == 3,
+        if(lastMan_1 != 0,
+          targetR = lastMan_1; targetC = lastMan_2; targetVal = lastMan_3;
+          diffStr="R"+text(targetR)+"C"+text(targetC)+" ["+text(targetVal)+"]";
+          Mprev = UserHistory_(tmpLen - 1);
+          vCur = [];
+          forall(1..9, ii, vCur = append(vCur, Mprev_targetR_ii));
+          forall(1..9, ii, vCur = append(vCur, Mprev_ii_targetC));
+          rstartCur = floor((targetR - 1) / 3) * 3 + 1; cstartCur = floor((targetC - 1) / 3) * 3 + 1;
+          forall(0..2, rrr, forall(0..2, ccc, vCur = append(vCur, Mprev_(rstartCur+rrr)_(cstartCur+ccc))));
+          vCur = set(vCur); candsCur = (1..9) -- vCur;
+          forall(candsCur, c, candStr = candStr + text(c) + " ");
+        );
+      );
+    ,
+      if(tmpLen > 0,
+        Mprev = UserHistory_tmpLen;
+        forall(1..9, rr, forall(1..9, cc,
+          if(Mprev_rr_cc == 0 & Mcur_rr_cc != 0 & targetR == 0,
+            diffStr ="R"+text(rr)+"C"+text(cc)+" ["+text(Mcur_rr_cc)+"]";
+            targetR = rr; targetC = cc; targetVal = Mcur_rr_cc;
+          );
+        ));
+        if(targetR != 0,
+          vCur = [];
+          forall(1..9, ii, vCur = append(vCur, Mprev_targetR_ii));
+          forall(1..9, ii, vCur = append(vCur, Mprev_ii_targetC));
+          rstartCur = floor((targetR - 1) / 3) * 3 + 1; cstartCur = floor((targetC - 1) / 3) * 3 + 1;
+          forall(0..2, rrr, forall(0..2, ccc, vCur = append(vCur, Mprev_(rstartCur+rrr)_(cstartCur+ccc))));
+          vCur = set(vCur); candsCur = (1..9) -- vCur;
+          forall(candsCur, c, candStr = candStr + text(c) + " ");
+        );
+      );
+    );
+
+    ruleError = false; errInfo = "";
+    if(!ruleError,
+      forall(1..9, rr, vList = []; forall(1..9, cc, if(Mcur_rr_cc != 0, vList = append(vList, Mcur_rr_cc)));
+        if(length(vList) != length(set(vList)), ruleError = true; errInfo = "Duplicate in row "+text(rr));
+      );
+    );
+    if(!ruleError,
+      forall(1..9, cc, vList = []; forall(1..9, rr, if(Mcur_rr_cc != 0, vList = append(vList, Mcur_rr_cc)));
+        if(length(vList) != length(set(vList)), ruleError = true; errInfo = "Duplicate in col "+text(cc));
+      );
+    );
+    if(!ruleError,
+      forall(0..2, br, forall(0..2, bc, vList = [];
+        forall(1..3, rrr, forall(1..3, ccc, valCur = Mcur_(br*3+rrr)_(bc*3+ccc); if(valCur != 0, vList = append(vList, valCur))));
+        if(length(vList) != length(set(vList)), ruleError = true; errInfo = "Duplicate in block");
+      ));
+    );
+
+    deadEnd = false; errR = 0; errC = 0; 
+    minlenCur = 10; candsList = []; forcedList = []; hiddenDeadEnd = false;
+
+    if(ruleError,
+      deadEnd = true;
+    ,
+      forall(1..9, rr, forall(1..9, cc,
+        if(Mcur_rr_cc == 0,
+          vCur = [];
+          forall(1..9, ii, vCur = append(vCur, Mcur_rr_ii));
+          forall(1..9, ii, vCur = append(vCur, Mcur_ii_cc));
+          rstartCur = floor((rr - 1) / 3) * 3 + 1; cstartCur = floor((cc - 1) / 3) * 3 + 1;
+          forall(0..2, rrr, forall(0..2, ccc, vCur = append(vCur, Mcur_(rstartCur+rrr)_(cstartCur+ccc))));
+          vCur = set(vCur); candsCur = (1..9) -- vCur; 
+          candsList = append(candsList, [rr, cc, candsCur]);
+          if(length(candsCur) < minlenCur, minlenCur = length(candsCur));
+        );
+      ));
+
+      if(minlenCur > 0 & minlenCur <= 9,
+        forcedMat = apply(1..9, apply(1..9, 0));
+        forall(candsList, cellCur,
+          if(length(cellCur_3) == 1,
+            forcedMat_(cellCur_1)_(cellCur_2) = (cellCur_3)_1;
+          );
+        );
+        forall(1..9, n,
+          forall(1..9, rr,
+            hasN = false;
+            forall(1..9, cc, if(Mcur_rr_cc == n, hasN = true;););
+            if(!hasN,
+              posCells = select(candsList, #_1 == rr & contains(#_3, n));
+              if(length(posCells) == 0,
+                hiddenDeadEnd = true;
+                if(errR == 0, errR = rr; errC = 1;);
+              );
+              if(length(posCells) == 1,
+                r1 = posCells_1_1; c1 = posCells_1_2;
+                if(forcedMat_r1_c1 != 0 & forcedMat_r1_c1 != n,
+                  hiddenDeadEnd = true;
+                  if(errR == 0, errR = r1; errC = c1;);
+                );
+                forcedMat_r1_c1 = n;
+              );
+            );
+          );
+          forall(1..9, cc,
+            hasN = false;
+            forall(1..9, rr, if(Mcur_rr_cc == n, hasN = true;););
+            if(!hasN,
+              posCells = select(candsList, #_2 == cc & contains(#_3, n));
+              if(length(posCells) == 0,
+                hiddenDeadEnd = true;
+                if(errR == 0, errR = 1; errC = cc;);
+              );
+              if(length(posCells) == 1,
+                r1 = posCells_1_1; c1 = posCells_1_2;
+                if(forcedMat_r1_c1 != 0 & forcedMat_r1_c1 != n,
+                  hiddenDeadEnd = true;
+                  if(errR == 0, errR = r1; errC = c1;);
+                );
+                forcedMat_r1_c1 = n;
+              );
+            );
+          );
+          forall(0..2, br, forall(0..2, bc,
+            hasN = false;
+            forall(1..3, rrr, forall(1..3, ccc,
+              if(Mcur_(br*3+rrr)_(bc*3+ccc) == n, hasN = true;);
+            ));
+            if(!hasN,
+              posCells = select(candsList, floor((#_1 - 1)/3) == br & floor((#_2 - 1)/3) == bc & contains(#_3, n));
+              if(length(posCells) == 0,
+                hiddenDeadEnd = true;
+                if(errR == 0, errR = br*3+1; errC = bc*3+1;);
+              );
+              if(length(posCells) == 1,
+                r1 = posCells_1_1; c1 = posCells_1_2;
+                if(forcedMat_r1_c1 != 0 & forcedMat_r1_c1 != n,
+                  hiddenDeadEnd = true;
+                  if(errR == 0, errR = r1; errC = c1;);
+                );
+                forcedMat_r1_c1 = n;
+              );
+            );
+          ));
+        );
+        forall(1..9, rr, forall(1..9, cc,
+          if(forcedMat_rr_cc != 0,
+            forcedList = append(forcedList, [rr, cc, forcedMat_rr_cc]);
+          );
+        ));
+      );
+
+      if(minlenCur == 0 % hiddenDeadEnd,
+        deadEnd = true;
+        errCells = select(candsList, length(#_3) == 0);
+        if(length(errCells) > 0, errR = errCells_1_1; errC = errCells_1_2;);
+      ,
+        if(length(forcedList) > 0,
+          forall(forcedList, fc,
+            Mcur_(fc_1)_(fc_2) = fc_3;
+          );
+          minlenCur = 10; candsList = []; forcedList = []; hiddenDeadEnd = false;
+          forall(1..9, rr, forall(1..9, cc,
+            if(Mcur_rr_cc == 0,
+              vCur = [];
+              forall(1..9, ii, vCur = append(vCur, Mcur_rr_ii));
+              forall(1..9, ii, vCur = append(vCur, Mcur_ii_cc));
+              rstartCur = floor((rr - 1) / 3) * 3 + 1; cstartCur = floor((cc - 1) / 3) * 3 + 1;
+              forall(0..2, rrr, forall(0..2, ccc, vCur = append(vCur, Mcur_(rstartCur+rrr)_(cstartCur+ccc))));
+              vCur = set(vCur); candsCur = (1..9) -- vCur; 
+              candsList = append(candsList, [rr, cc, candsCur]);
+              if(length(candsCur) < minlenCur, minlenCur = length(candsCur));
+            );
+          ));
+
+          if(minlenCur > 0 & minlenCur <= 9,
+            forcedMat = apply(1..9, apply(1..9, 0));
+            forall(candsList, cellCur,
+              if(length(cellCur_3) == 1,
+                forcedMat_(cellCur_1)_(cellCur_2) = (cellCur_3)_1;
+              );
+            );
+            forall(1..9, n,
+              forall(1..9, rr,
+                hasN = false;
+                forall(1..9, cc, if(Mcur_rr_cc == n, hasN = true;););
+                if(!hasN,
+                  posCells = select(candsList, #_1 == rr & contains(#_3, n));
+                  if(length(posCells) == 0,
+                    hiddenDeadEnd = true;
+                    if(errR == 0, errR = rr; errC = 1;);
+                  );
+                  if(length(posCells) == 1,
+                    r1 = posCells_1_1; c1 = posCells_1_2;
+                    if(forcedMat_r1_c1 != 0 & forcedMat_r1_c1 != n,
+                      hiddenDeadEnd = true;
+                      if(errR == 0, errR = r1; errC = c1;);
+                    );
+                    forcedMat_r1_c1 = n;
+                  );
+                );
+              );
+              forall(1..9, cc,
+                hasN = false;
+                forall(1..9, rr, if(Mcur_rr_cc == n, hasN = true;););
+                if(!hasN,
+                  posCells = select(candsList, #_2 == cc & contains(#_3, n));
+                  if(length(posCells) == 0,
+                    hiddenDeadEnd = true;
+                    if(errR == 0, errR = 1; errC = cc;);
+                  );
+                  if(length(posCells) == 1,
+                    r1 = posCells_1_1; c1 = posCells_1_2;
+                    if(forcedMat_r1_c1 != 0 & forcedMat_r1_c1 != n,
+                      hiddenDeadEnd = true;
+                      if(errR == 0, errR = r1; errC = c1;);
+                    );
+                    forcedMat_r1_c1 = n;
+                  );
+                );
+              );
+              forall(0..2, br, forall(0..2, bc,
+                hasN = false;
+                forall(1..3, rrr, forall(1..3, ccc,
+                  if(Mcur_(br*3+rrr)_(bc*3+ccc) == n, hasN = true;);
+                ));
+                if(!hasN,
+                  posCells = select(candsList, floor((#_1 - 1)/3) == br & floor((#_2 - 1)/3) == bc & contains(#_3, n));
+                  if(length(posCells) == 0,
+                    hiddenDeadEnd = true;
+                    if(errR == 0, errR = br*3+1; errC = bc*3+1;);
+                  );
+                  if(length(posCells) == 1,
+                    r1 = posCells_1_1; c1 = posCells_1_2;
+                    if(forcedMat_r1_c1 != 0 & forcedMat_r1_c1 != n,
+                      hiddenDeadEnd = true;
+                      if(errR == 0, errR = r1; errC = c1;);
+                    );
+                    forcedMat_r1_c1 = n;
+                  );
+                );
+              ));
+            );
+            forall(1..9, rr, forall(1..9, cc,
+              if(forcedMat_rr_cc != 0,
+                forcedList = append(forcedList, [rr, cc, forcedMat_rr_cc]);
+              );
+            ));
+          );
+
+          if(minlenCur == 0 % hiddenDeadEnd,
+            deadEnd = true;
+            errCells = select(candsList, length(#_3) == 0);
+            if(length(errCells) > 0, errR = errCells_1_1; errC = errCells_1_2;);
+          );
+        );
+      );
+    );
+
+    if(deadEnd,
+      if(justAfterOK == 1 & length(UserHistory) > 1,
+        newLen = length(UserHistory) - 1;
+        if(newLen == 1,
+          UserHistory = [UserHistory_1];
+          ManualHistory = [ManualHistory_1];
+          BranchHistory = [BranchHistory_1];
+        ,
+          UserHistory = UserHistory_(1..newLen);
+          ManualHistory = ManualHistory_(1..newLen);
+          BranchHistory = BranchHistory_(1..newLen);
+        );
+      );
+      justAfterOK = 0;
+
+      tmpLen = length(UserHistory);
+      if(tmpLen > 0,
+        Mcur = UserHistory_tmpLen; 
+        minlenCur = 10; candsList = []; forcedList = [];
+        forall(1..9, rr, forall(1..9, cc,
+          if(Mcur_rr_cc == 0,
+            vCur = [];
+            forall(1..9, ii, vCur = append(vCur, Mcur_rr_ii));
+            forall(1..9, ii, vCur = append(vCur, Mcur_ii_cc));
+            rstartCur = floor((rr - 1) / 3) * 3 + 1; cstartCur = floor((cc - 1) / 3) * 3 + 1;
+            forall(0..2, rrr, forall(0..2, ccc, vCur = append(vCur, Mcur_(rstartCur+rrr)_(cstartCur+ccc))));
+            vCur = set(vCur); candsCur = (1..9) -- vCur;
+            candsList = append(candsList, [rr, cc, candsCur]);
+            if(length(candsCur) < minlenCur, minlenCur = length(candsCur));
+          );
+        ));
+
+        if(minlenCur > 0 & minlenCur <= 9,
+          forcedMat = apply(1..9, apply(1..9, 0));
+          forall(candsList, cellCur,
+            if(length(cellCur_3) == 1,
+              forcedMat_(cellCur_1)_(cellCur_2) = (cellCur_3)_1;
+            );
+          );
+          forall(1..9, n,
+            forall(1..9, rr,
+              hasN = false;
+              forall(1..9, cc, if(Mcur_rr_cc == n, hasN = true;););
+              if(!hasN,
+                posCells = select(candsList, #_1 == rr & contains(#_3, n));
+                if(length(posCells) == 1, forcedMat_(posCells_1_1)_(posCells_1_2) = n;);
+              );
+            );
+            forall(1..9, cc,
+              hasN = false;
+              forall(1..9, rr, if(Mcur_rr_cc == n, hasN = true;););
+              if(!hasN,
+                posCells = select(candsList, #_2 == cc & contains(#_3, n));
+                if(length(posCells) == 1, forcedMat_(posCells_1_1)_(posCells_1_2) = n;);
+              );
+            );
+            forall(0..2, br, forall(0..2, bc,
+              hasN = false;
+              forall(1..3, rrr, forall(1..3, ccc,
+                if(Mcur_(br*3+rrr)_(bc*3+ccc) == n, hasN = true;);
+              ));
+              if(!hasN,
+                posCells = select(candsList, floor((#_1 - 1)/3) == br & floor((#_2 - 1)/3) == bc & contains(#_3, n));
+                if(length(posCells) == 1, forcedMat_(posCells_1_1)_(posCells_1_2) = n;);
+              );
+            ));
+          );
+          forall(1..9, rr, forall(1..9, cc,
+            if(forcedMat_rr_cc != 0,
+              forcedList = append(forcedList, [rr, cc, forcedMat_rr_cc]);
+            );
+          ));
+        );
+
+        HintData = [];
+        if(length(forcedList) > 0,
+          forall(forcedList, fc,
+            HintData = append(HintData, [fc_1, fc_2, text(fc_3) + " ", "", 0]);
+          );
+        ,
+          if(minlenCur <= 9,
+            minCells = select(candsList, length(#_3) == minlenCur);
+            forall(minCells, cellCur,
+              strT = ""; candsCur = cellCur_3;
+              forall(1..length(candsCur), ii,
+                strT = strT + text(candsCur_ii) + " ";
+              );
+              HintData = append(HintData, [cellCur_1, cellCur_2, strT, "", 0]); 
+            );
+          );
+        );
+
+        if(targetR != 0 & targetC != 0,
+          tCellList = select(candsList, #_1 == targetR & #_2 == targetC);
+          if(length(tCellList) > 0,
+            tCell = tCellList_1;
+            strT = ""; candsCur = tCell_3;
+            forall(1..length(candsCur), ii,
+              strT = strT + text(candsCur_ii) + " ";
+            );
+            tmpHint = [];
+            forall(HintData, hd, if(hd_1 != targetR % hd_2 != targetC, tmpHint = append(tmpHint, hd)));
+            HintData = tmpHint;
+            HintData = append(HintData, [targetR, targetC, strT, "", 1]); 
+          );
+        );
+        
+if(ruleError,
+          if(length(diffStr) > 0, currentMsg = "Rule violation (" + errInfo + ") " + diffStr + " is incorrect");
+          if(length(diffStr) == 0, currentMsg = "Rule violation (" + errInfo + ") Last input undone");
+        );
+        if(!ruleError,
+          if(length(diffStr) > 0, currentMsg = "Contradiction (" + text(errR) + "x" + text(errC) + ") " + diffStr + " is incorrect");
+          if(length(diffStr) == 0, currentMsg = "Contradiction (" + text(errR) + "x" + text(errC) + ") Last input is incorrect");
+        );
+        Subsedit(0, currentMsg);
+      );
+      if(tmpLen == 0, Subsedit(0, "Contradiction in initial state"););
+    );
+
+    if(!deadEnd,
+      tmpLen = length(UserHistory);
+      if(tmpLen == 0, 
+        UserHistory = append(UserHistory, Mcur);
+        ManualHistory = append(ManualHistory, [0, 0, 0]); 
+        BranchHistory = append(BranchHistory, [0, ""]);
+      );
+      if(tmpLen > 0, 
+        if(text(UserHistory_tmpLen) != text(Mcur), 
+          UserHistory = append(UserHistory, Mcur);
+          ManualHistory = append(ManualHistory, [0, 0, 0]); 
+          BranchHistory = append(BranchHistory, [1, ""]);
+        );
+      );
+      justAfterOK = 0;
+
+      HintData = [];
+      if(length(forcedList) > 0,
+        forall(forcedList, fc,
+          HintData = append(HintData, [fc_1, fc_2, text(fc_3) + " ", "", 0]);
+        );
+        currentMsg = "In progress(Step: " + text(length(UserHistory)) + ")";
+        Subsedit(0, currentMsg);
+      ,
+        if(minlenCur <= 9,
+          minCells = select(candsList, length(#_3) == minlenCur); 
+          forall(minCells, cellCur,
+            strT = ""; candsCur = cellCur_3;
+            forall(1..length(candsCur), ii,
+              strT = strT + text(candsCur_ii) + " ";
+            );
+            HintData = append(HintData, [cellCur_1, cellCur_2, strT, "", 0]); 
+          );
+          currentMsg = "In progress(Step: " + text(length(UserHistory)) + ")";
+          Subsedit(0, currentMsg);
+        );
+      );
+      
+      if(minlenCur > 9,
+        solveExeTime = round((seconds() - solveStartTime) * 100) / 100; 
+        if(length(AllInputLog) > 0,
+          currentMsg = AllInputLog;
+        ,
+        //  currentMsg = "完成 (Step: " + text(length(UserHistory)) + ", Time: " + text(solveExeTime) + "s)";
+        );
+        Letter([8.6,-0.4],"e","Step:"+length(UserHistory));
+        Letter([8.6,-0.9],"e","Time:"+round(solveExeTime));
+        Subsedit(0, "Success");
+        
+        ansStr = "";
+        forall(1..9, r, forall(1..9, c, 
+          if(length(InitialBoard) == 9,
+            if(InitialBoard_r_c == 0, ansStr = ansStr + text(r) + text(c) + text(Mcur_r_c) + " ");
+          ,
+            ansStr = ansStr + text(r) + text(c) + text(Mcur_r_c) + " ";
+          );
+        ));
+        Subsedit(30, ansStr);
+      );
+    );
+
+    if(targetR != 0,
+      RecordLog = append(RecordLog, [text(targetR)+"x"+text(targetC), candStr, text(targetVal), "N", currentMsg]);
+    );
+
+    CurrentBoard = Mcur;
+    nextflg = 0;
+  );
+
+  if(backflg == 1,
+    justAfterOK = 0;
+    tmpLen = length(UserHistory);
+    if(tmpLen > 1,
+      branchIdx = 0;
+      idx = tmpLen;
+      while(idx >= 2 & branchIdx == 0,
+        if(idx <= length(BranchHistory),
+          bInfo = BranchHistory_idx;
+          if(islist(bInfo) & length(bInfo) >= 2,
+            if(bInfo_1 > 1, branchIdx = idx;);
+          );
+        );
+        idx = idx - 1;
+      );
+
+      targetR = 0; targetC = 0; branchStr = "";
+      if(branchIdx >= 2,
+        lastMan = ManualHistory_branchIdx;
+        if(islist(lastMan) & length(lastMan) == 3,
+          if(lastMan_1 != 0,
+            targetR = lastMan_1; targetC = lastMan_2;
+          );
+        );
+        branchStr = (BranchHistory_branchIdx)_2;
+        newLen = branchIdx - 1;
+      ,
+        newLen = 1;
+      );
+
+      if(newLen == 1,
+        UserHistory = [UserHistory_1];
+        ManualHistory = [ManualHistory_1];
+        BranchHistory = [BranchHistory_1];
+      ,
+        UserHistory = UserHistory_(1..newLen);
+        ManualHistory = ManualHistory_(1..newLen);
+        BranchHistory = BranchHistory_(1..newLen);
+      );
+
+      Mcur = UserHistory_(length(UserHistory)); 
+      CurrentBoard = Mcur;
+
+      minlenCur = 10; candsList = []; forcedList = [];
+      forall(1..9, rr, forall(1..9, cc,
+        if(Mcur_rr_cc == 0,
+          vCur = [];
+          forall(1..9, ii, vCur = append(vCur, Mcur_rr_ii));
+          forall(1..9, ii, vCur = append(vCur, Mcur_ii_cc));
+          rstartCur = floor((rr - 1) / 3) * 3 + 1; cstartCur = floor((cc - 1) / 3) * 3 + 1;
+          forall(0..2, rrr, forall(0..2, ccc, vCur = append(vCur, Mcur_(rstartCur+rrr)_(cstartCur+ccc))));
+          vCur = set(vCur); candsCur = (1..9) -- vCur;
+          candsList = append(candsList, [rr, cc, candsCur]);
+          if(length(candsCur) < minlenCur, minlenCur = length(candsCur));
+        );
+      ));
+
+      if(minlenCur > 0 & minlenCur <= 9,
+        forcedMat = apply(1..9, apply(1..9, 0));
+        forall(candsList, cellCur,
+          if(length(cellCur_3) == 1,
+            forcedMat_(cellCur_1)_(cellCur_2) = (cellCur_3)_1;
+          );
+        );
+        forall(1..9, n,
+          forall(1..9, rr,
+            hasN = false;
+            forall(1..9, cc, if(Mcur_rr_cc == n, hasN = true;););
+            if(!hasN,
+              posCells = select(candsList, #_1 == rr & contains(#_3, n));
+              if(length(posCells) == 1, forcedMat_(posCells_1_1)_(posCells_1_2) = n;);
+            );
+          );
+          forall(1..9, cc,
+            hasN = false;
+            forall(1..9, rr, if(Mcur_rr_cc == n, hasN = true;););
+            if(!hasN,
+              posCells = select(candsList, #_2 == cc & contains(#_3, n));
+              if(length(posCells) == 1, forcedMat_(posCells_1_1)_(posCells_1_2) = n;);
+            );
+          );
+          forall(0..2, br, forall(0..2, bc,
+            hasN = false;
+            forall(1..3, rrr, forall(1..3, ccc,
+              if(Mcur_(br*3+rrr)_(bc*3+ccc) == n, hasN = true;);
+            ));
+            if(!hasN,
+              posCells = select(candsList, floor((#_1 - 1)/3) == br & floor((#_2 - 1)/3) == bc & contains(#_3, n));
+              if(length(posCells) == 1, forcedMat_(posCells_1_1)_(posCells_1_2) = n;);
+            );
+          ));
+        );
+        forall(1..9, rr, forall(1..9, cc,
+          if(forcedMat_rr_cc != 0,
+            forcedList = append(forcedList, [rr, cc, forcedMat_rr_cc]);
+          );
+        ));
+      );
+
+      HintData = [];
+      if(length(forcedList) > 0,
+        forall(forcedList, fc,
+          HintData = append(HintData, [fc_1, fc_2, text(fc_3) + " ", "", 0]);
+        );
+      ,
+        if(minlenCur <= 9,
+          minCells = select(candsList, length(#_3) == minlenCur);
+          forall(minCells, cellCur,
+            strT = ""; candsCur = cellCur_3;
+            forall(1..length(candsCur), ii,
+              strT = strT + text(candsCur_ii) + " ";
+            );
+            HintData = append(HintData, [cellCur_1, cellCur_2, strT, "", 0]);
+          );
+        );
+      );
+
+      if(targetR != 0 & targetC != 0,
+        tCellList = select(candsList, #_1 == targetR & #_2 == targetC);
+        if(length(tCellList) > 0,
+          tCell = tCellList_1;
+          strT = ""; candsCur = tCell_3;
+          forall(1..length(candsCur), ii,
+            strT = strT + text(candsCur_ii) + " ";
+          );
+          tmpHint = [];
+          forall(HintData, hd, if(hd_1 != targetR % hd_2 != targetC, tmpHint = append(tmpHint, hd)));
+          HintData = tmpHint;
+          HintData = append(HintData, [targetR, targetC, strT, "", 1]); 
+        );
+      );
+
+      if(length(branchStr) > 0,
+        currentMsg = "Step: " + text(length(UserHistory)) + "  " + branchStr;
+      ,
+        currentMsg = "Step: " + text(length(UserHistory));
+      );
+      Subsedit(0, currentMsg);
+      innum = "";
+      Subsedit(30, "");
+      RecordLog = append(RecordLog, ["", "", "", "B", currentMsg]);
+    );
+    if(tmpLen <= 1,
+      Subsedit(0, "Can't go back");
+      innum = "";
+      Subsedit(30, "");
+    );
+    backflg = 0;
+  );
+);
+
+if(recflg == 1,
+  rawStr = Textedit(0, "", "");
+  digits = ["1","2","3","4","5","6","7","8","9"];
+  nums = [];
+  forall(1..length(rawStr), i,
+    ch = rawStr_i;
+    if(contains(digits, ch), nums = append(nums, parse(ch)));
+  );
+  
+  if(length(nums) >= 3,
+    if(length(InitialBoard) == 0, InitialBoard = CurrentBoard;);
+    
+    i = 1;
+    while(i + 2 <= length(nums),
+      tr = nums_i;
+      tc = nums_(i+1);
+      tv = nums_(i+2);
+      CurrentBoard_tr_tc = tv;
+      i = i + 3;
+    );
+    Subsedit(0, "Apply answers");
+  ,
+    Subsedit(0, "No valid answer");
+  );
+  recflg = 0;
+);
+
+if(ansflg == 1,
+  Subsedit(0, "Calculate..."); 
+  starttime = seconds(); 
+
+  if(length(InitialBoard) == 0, InitialBoard = CurrentBoard;);
+  if(length(CrossBoard) == 0, CrossBoard = CurrentBoard;);
+  finalresult = solvesudoku(CurrentBoard);
+  
+  if(finalresult_1,
+    isSolvingMode = 0;
+    endtime = seconds(); exetime = round((endtime - starttime) * 1000) / 1000; 
+    if(length(AllInputLog) > 0,
+      Subsedit(0, AllInputLog);
+    ,
+      Letter([8.6,-0.4],"e","Step:"+length(History));
+      Letter([8.6,-0.9],"e","Time:"+round(exetime));
+//      Subsedit(0, "完成 (Step: " + text(length(History)) + ", Time: " + text(exetime) + "s)");
+    );
+    CurrentBoard = finalresult_2; 
+    HintData = []; 
+    
+    ansStr = "";
+    forall(1..9, r, forall(1..9, c, 
+      if(length(InitialBoard) == 9,
+        if(InitialBoard_r_c == 0, ansStr = ansStr + text(r) + text(c) + text(CurrentBoard_r_c) + " ");
+      ,
+        ansStr = ansStr + text(r) + text(c) + text(CurrentBoard_r_c) + " ";
+      );
+    ));
+    Subsedit(30, ansStr);
+  );
+  if(!finalresult_1, Subsedit(0, "No solution"););
+  ansflg = 0; 
+);
+
+if(numflg == 1,
+  innum = innum + text(inputVal); 
+  Subsedit(30, innum);
+  numflg = 0;
+);
+
+if(bsflg == 1,
+  curText = Textedit(30, "", "");
+  len = length(curText);
+  if(len > 0,
+    // Text30に文字があるときは1文字削除
+    if(len == 1,
+      innum = "";
+    ,
+      innum = substring(curText, 0, len - 1);
+    );
+    Subsedit(30, innum);
+  ,
+    // Text30が空のときは直前のステップに戻る
+    if(isSolvingMode == 1,
+      justAfterOK = 0;
+      tmpLen = length(UserHistory);
+      if(tmpLen > 1,
+        newLen = tmpLen - 1;
+        if(newLen == 1,
+          UserHistory = [UserHistory_1];
+          ManualHistory = [ManualHistory_1];
+          if(islist(BranchHistory) & length(BranchHistory) >= 1,
+            BranchHistory = [BranchHistory_1];
+          );
+        ,
+          UserHistory = UserHistory_(1..newLen);
+          ManualHistory = ManualHistory_(1..newLen);
+          if(islist(BranchHistory) & length(BranchHistory) >= newLen,
+            BranchHistory = BranchHistory_(1..newLen);
+          );
+        );
+
+        Mcur = UserHistory_newLen;
+        CurrentBoard = Mcur;
+
+        // 戻った盤面のヒント（候補数字）を再計算
+        minlenCur = 10; candsList = [];
+        forall(1..9, rr, forall(1..9, cc,
+          if(Mcur_rr_cc == 0,
+            vCur = [];
+            forall(1..9, ii, vCur = append(vCur, Mcur_rr_ii));
+            forall(1..9, ii, vCur = append(vCur, Mcur_ii_cc));
+            rstartCur = floor((rr - 1) / 3) * 3 + 1;
+            cstartCur = floor((cc - 1) / 3) * 3 + 1;
+            forall(0..2, rrr, forall(0..2, ccc,
+              vCur = append(vCur, Mcur_(rstartCur+rrr)_(cstartCur+ccc));
+            ));
+            vCur = set(vCur); candsCur = (1..9) -- vCur;
+            candsList = append(candsList, [rr, cc, candsCur]);
+            if(length(candsCur) < minlenCur, minlenCur = length(candsCur));
+          );
+        ));
+
+        HintData = [];
+        if(minlenCur <= 9,
+          minCells = select(candsList, length(#_3) == minlenCur);
+          forall(minCells, cellCur,
+            strT = ""; strB = ""; candsCur = cellCur_3;
+            if(length(candsCur) <= 4, halfCur = 4);
+            if(length(candsCur) > 4, halfCur = ceil(length(candsCur) / 2));
+            forall(1..length(candsCur), ii,
+              if(ii <= halfCur, strT = strT + text(candsCur_ii) + " ");
+              if(ii > halfCur, strB = strB + text(candsCur_ii) + " ");
+            );
+            HintData = append(HintData, [cellCur_1, cellCur_2, strT, strB, 0]);
+          );
+        );
+
+        // 戻ったステップの入力データを取得してText30に表示
+        prevInputStr = "";
+        prevMan = ManualHistory_newLen;
+        if(islist(prevMan) & length(prevMan) == 3,
+          if(prevMan_1 != 0,
+            prevInputStr = text(prevMan_1) + text(prevMan_2) + text(prevMan_3);
+          );
+        );
+        innum = prevInputStr;
+        Subsedit(30, innum);
+        Subsedit(0, "In progress(Step: " + text(newLen) + ")");
+      ,
+        Subsedit(0, "Can't go back");
+      );
+    );
+  );
+  bsflg = 0;
+);
+
+if(okflg == 1,
+  rawStr = Textedit(30, "", "");
+  TabMark = unicode("009");
+  LFMark = unicode("00a");
+  CRMark = unicode("00d");
+  digits = ["0","1","2","3","4","5","6","7","8","9"];
+  
+  if(isSolvingMode == 0 & (indexof(rawStr, TabMark) > 0 % indexof(rawStr, LFMark) > 0 % indexof(rawStr, ",") > 0),
+    curr = 1; curc = 1;
+    forall(1..length(rawStr), i,
+      ch = rawStr_i;
+      if(contains(digits, ch),
+        if(curr <= 9 & curc <= 9,
+          if(ch == "0", CurrentBoard_curr_curc = 0;, CurrentBoard_curr_curc = parse(ch););
+        );
+      );
+      if(ch == TabMark % ch == ",", curc = curc + 1;);
+      
+      if((ch == " ") % (ch == LFMark) % (ch == CRMark),
+        if(curc > 1, curr = curr + 1; curc = 1;);
+      );
+    );
+  ,
+    inrest = "";
+    forall(1..length(rawStr), i,
+      ch = rawStr_i;
+      if(contains(digits, ch), inrest = inrest + ch;);
+    );
+
+    if(isSolvingMode == 0 & length(inrest) == 81 & indexof(inrest, "0") > 0,
+      forall(1..81, i,
+        ch = inrest_i; rr = floor((i-1)/9) + 1; cc = mod(i-1, 9) + 1;
+        if(ch == "0", CurrentBoard_rr_cc = 0;, CurrentBoard_rr_cc = parse(ch););
+      );
+    ,
+      while(length(inrest) >= 3,
+        j = parse(inrest_1); k = parse(inrest_2); n = inrest_3; 
+        if(isreal(j) & isreal(k),
+          if(j >= 1 & j <= 9 & k >= 1 & k <= 9,
+            if(n == "0",
+              CurrentBoard_j_k = 0;
+            ,
+              if(isSolvingMode == 1,
+                vOK = [];
+                forall(1..9, ii,
+                  if(ii != k, vOK = append(vOK, CurrentBoard_j_ii));
+                  if(ii != j, vOK = append(vOK, CurrentBoard_ii_k));
+                );
+                rstartOK = floor((j - 1) / 3) * 3 + 1;
+                cstartOK = floor((k - 1) / 3) * 3 + 1;
+                forall(0..2, rrr, forall(0..2, ccc,
+                  if(rstartOK + rrr != j % cstartOK + ccc != k,
+                    vOK = append(vOK, CurrentBoard_(rstartOK+rrr)_(cstartOK+ccc));
+                  );
+                ));
+                vOK = set(vOK);
+                candsOK = (1..9) -- vOK;
+                bCountOK = length(candsOK);
+                bStrOK = "";
+                forall(1..bCountOK, ii,
+                  if(ii > 1, bStrOK = bStrOK + " ");
+                  bStrOK = bStrOK + text(j) + text(k) + text(candsOK_ii);
+                );
+                CurrentBoard_j_k = parse(n);
+                UserHistory = append(UserHistory, CurrentBoard);
+                ManualHistory = append(ManualHistory, [j, k, parse(n)]);
+                BranchHistory = append(BranchHistory, [bCountOK, bStrOK]);
+                if(length(AllInputLog) > 0, AllInputLog = AllInputLog + " ";);
+                AllInputLog = AllInputLog + text(j) + text(k) + n;
+                justAfterOK = 1;
+                Subsedit(0, "Calculate(Step: " + text(length(UserHistory)) + ")");
+              ,
+                CurrentBoard_j_k = parse(n);
+              );
+            );
+          );
+        );
+        if(length(inrest) >= 4, inrest = inrest_(4..length(inrest));, inrest = "";);
+      );
+    );
+  );
+  
+  if(isSolvingMode == 0,
+    tmpInit = "";
+    forall(1..9, r, forall(1..9, c,
+      if(CurrentBoard_r_c != 0,
+        tmpInit = tmpInit + text(r) + text(c) + text(CurrentBoard_r_c) + " ";
+      );
+    ));
+    if(length(tmpInit) > 0, SavedInitialStr = tmpInit;);
+  );
+
+  innum = ""; Subsedit(30, ""); okflg = 0;
+);
+
+forall(1..9, cr, forall(1..9, cc, Putcell(cc, cr, "c", "");));
+
+forall(1..9, rr, forall(1..9, cc,
+  val = CurrentBoard_rr_cc;
+  if(val != 0,
+    if(length(InitialBoard) == 9,
+      if(InitialBoard_rr_cc != 0,
+        Putcell(cc, rr, "c", text(val), ["Size=1.5", "Color=red"]);
+      ,
+        if(length(CrossBoard) == 9 & CrossBoard_rr_cc != 0,
+          Putcell(cc, rr, "c", text(val), ["Size=1.5", "Color=purple"]);
+        ,
+          Putcell(cc, rr, "c", text(val), ["Size=1.5", "Color=black"]);
+        );
+      );
+    ,
+      Putcell(cc, rr, "c", text(val), ["Size=1.5", "Color=red"]);
+    );
+  );
+));
+
+if(length(HintData) > 0,
+  forall(HintData, hd,
+    if(hd_5 == 0,
+      if(length(hd_3) > 0, Putcell(hd_2, hd_1, "l1t1", hd_3, ["Size=0.8","Color=blue"]));
+      if(length(hd_4) > 0, Putcell(hd_2, hd_1, "l1b1", hd_4, ["Size=0.8","Color=blue"]));
+    );
+    if(hd_5 == 1,
+      if(length(hd_3) > 0, Putcell(hd_2, hd_1, "l1t1", hd_3, ["Size=0.8", "Color=red"]));
+      if(length(hd_4) > 0, Putcell(hd_2, hd_1, "l1b1", hd_4, ["Size=0.8", "Color=red"]));
+    );
+  );
+);
+
+Windispg();
+;
+</script>
