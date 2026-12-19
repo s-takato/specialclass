@@ -3964,9 +3964,8 @@ if(solveflg == 1,
         Subsedit(0, "In progress(Step: " + text(length(UserHistory)) + ")");
       ,
         solveExeTime = round((seconds() - solveStartTime) * 100) / 100;
-        Letter([8.6,-0.4],"e","Step:"+length(UserHistory));
-        Letter([8.6,-0.9],"e","Time:"+round(solveExeTime));
-        Subsedit(0, "Success");
+        tmp="Step:"+length(UserHistory)+",Time:"+format(solveExeTime,2);
+        Subsedit(0,"OK "+tmp);
       );
     );
   );
@@ -4400,10 +4399,8 @@ if(ruleError,
         ,
         //  currentMsg = "完成 (Step: " + text(length(UserHistory)) + ", Time: " + text(solveExeTime) + "s)";
         );
-        Letter([8.6,-0.4],"e","Step:"+length(UserHistory));
-        Letter([8.6,-0.9],"e","Time:"+round(solveExeTime));
-        Subsedit(0, "Success");
-        
+        tmp="Step:"+length(UserHistory)+",Time:"+format(solveExeTime,2);
+        Subsedit(0, "OK "+tmp);
         ansStr = "";
         forall(1..9, r, forall(1..9, c, 
           if(length(InitialBoard) == 9,
@@ -4616,9 +4613,8 @@ if(ansflg == 1,
     if(length(AllInputLog) > 0,
       Subsedit(0, AllInputLog);
     ,
-      Letter([8.6,-0.4],"e","Step:"+length(History));
-      Letter([8.6,-0.9],"e","Time:"+round(exetime));
-//      Subsedit(0, "完成 (Step: " + text(length(History)) + ", Time: " + text(exetime) + "s)");
+      tmp="Step:"+length(History)+",Time:"+format(exetime,2);
+      Subsedit(0,"OK "+tmp);
     );
     CurrentBoard = finalresult_2; 
     HintData = []; 
